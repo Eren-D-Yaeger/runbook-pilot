@@ -74,6 +74,24 @@
       <div class="step" id="st2"><strong>3. SLA & Comms Guard</strong><span>Waiting...</span></div>
     </div>
 
+    <div class="card" style="margin-top:14px;">
+      <h2><span>Live Remediation Decision &amp; Telemetry Recovery</span><span id="simStatus" class="sev sev-p0">SPIKE ACTIVE · p99 1,840 ms</span></h2>
+      <div style="display:grid;grid-template-columns:1fr 1.35fr;gap:14px;align-items:center;">
+        <div>
+          <div style="font-size:12px;color:var(--sub);margin-bottom:8px;">Compare candidate actions and approve one to verify simulated recovery:</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <button id="btnApproveSafe" style="text-align:left;background:#132a23;border:1px solid #10b981;color:#d1fae5;">✓ Approve Option A — Replay DLQ + Pin Stable Worker (Low blast radius)</button>
+            <button id="btnApproveRisky" class="btn-alt" style="text-align:left;border-color:#7f1d1d;color:#fecaca;">! Compare Option B — Force Restart Primary Pool (Causes 45s drop)</button>
+            <button id="btnSimReset" class="btn-alt" style="width:fit-content;font-size:12px;padding:5px 10px;">Reset Telemetry</button>
+          </div>
+          <div id="simTimeline" class="box" style="font-size:12px;margin-top:10px;min-height:66px;color:var(--sub);">[00:00] Alert ingested — p99 latency 1,840 ms, error rate 14.2%</div>
+        </div>
+        <div>
+          <canvas id="telemetryCanvas" width="560" height="175" style="width:100%;height:auto;background:#090c12;border:1px solid var(--line);border-radius:8px;display:block;"></canvas>
+        </div>
+      </div>
+    </div>
+
     <div class="grid">
       <div class="card">
         <h2><span>Matched Runbook & Action Checklist</span><span id="sevBadge" class="sev sev-p1">P1</span></h2>
@@ -95,5 +113,63 @@
     </div>
   </div>
   <script src="./pilot.js"></script>
+  <script>
+    (function(){
+      const cv = document.getElementById('telemetryCanvas');
+      if (!cv) return;
+      const ctx = cv.getContext('2d');
+      const statusEl = document.getElementById('simStatus');
+      const logEl = document.getElementById('simTimeline');
+      let series = [180, 210, 205, 420, 980, 1620, 1840, 1790, 1860, 1810, 1840];
+      function draw() {
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        ctx.strokeStyle = '#1b2434'; ctx.lineWidth = 1;
+        for (let y = 30; y < cv.height; y += 35) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cv.width, y); ctx.stroke(); }
+        // SLA threshold 300ms
+        const slaY = cv.height - 24 - (300 / 2200) * (cv.height - 44);
+        ctx.strokeStyle = '#334155'; ctx.setLineDash([4,4]);
+        ctx.beginPath(); ctx.moveTo(36, slaY); ctx.lineTo(cv.width - 12, slaY); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#64748b'; ctx.font = '11px monospace'; ctx.fillText('SLA 300ms', 40, slaY - 5);
+        // Line
+        const step = (cv.width - 56) / Math.max(1, series.length - 1);
+        const last = series[series.length - 1];
+        const col = last > 600 ? '#f87171' : (last > 300 ? '#f59e0b' : '#34d399');
+        ctx.beginPath();
+        series.forEach((v, i) => {
+          const x = 36 + i * step;
+          const y = cv.height - 24 - (Math.min(v, 2150) / 2200) * (cv.height - 44);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.fillStyle = col; ctx.font = 'bold 12px monospace';
+        ctx.fillText('Current p99: ' + last + ' ms', cv.width - 168, 22);
+      }
+      function animateTo(targetPts, badgeText, badgeCls, logLine) {
+        let i = 0;
+        const t = setInterval(() => {
+          if (i >= targetPts.length) { clearInterval(t); return; }
+          series.push(targetPts[i++]);
+          if (series.length > 22) series.shift();
+          draw();
+        }, 90);
+        statusEl.textContent = badgeText;
+        statusEl.className = 'sev ' + badgeCls;
+        logEl.textContent += '\n' + logLine;
+      }
+      document.getElementById('btnApproveSafe').onclick = () => {
+        animateTo([1280, 740, 360, 145, 78, 52, 46, 44], 'RECOVERED · p99 44 ms', 'sev-p2', '[00:14] Approved Option A -> DLQ replayed, p99 stabilized at 44 ms (0 dropped events)');
+      };
+      document.getElementById('btnApproveRisky').onclick = () => {
+        animateTo([2100, 2150, 1950, 890, 520, 410], 'DEGRADED · 45s DROP', 'sev-p1', '[00:14] Simulated Option B -> connection pool reset spiked p99 to 2,150 ms before settling at 410 ms');
+      };
+      document.getElementById('btnSimReset').onclick = () => {
+        series = [180, 210, 205, 420, 980, 1620, 1840, 1790, 1860, 1810, 1840];
+        statusEl.textContent = 'SPIKE ACTIVE · p99 1,840 ms'; statusEl.className = 'sev sev-p0';
+        logEl.textContent = '[00:00] Alert ingested — p99 latency 1,840 ms, error rate 14.2%';
+        draw();
+      };
+      draw();
+    })();
+  </script>
 </body>
 </html>
