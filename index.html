@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>RunbookPilot — Founder Ops & Incident Triage Agent</title>
+  <style>
+    :root { --bg:#0c0f14; --card:#141923; --line:#263042; --fg:#e5e9f0; --sub:#8b97ab; --blue:#4ea1ff; --green:#34d399; --amber:#f59e0b; --red:#f87171; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--fg); line-height:1.55; }
+    .shell { max-width:1120px; margin:0 auto; padding:22px 18px 48px; }
+    header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid var(--line); padding-bottom:14px; }
+    header h1 { margin:0; font-size:22px; letter-spacing:-0.3px; }
+    header p { margin:3px 0 0; font-size:13px; color:var(--sub); }
+    .pill { font-size:12px; padding:4px 10px; border-radius:999px; border:1px solid var(--line); background:#101520; color:var(--blue); }
+    .bar { margin-top:16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; }
+    select, input, textarea { background:#0a0d12; color:var(--fg); border:1px solid var(--line); border-radius:7px; padding:8px 10px; font-size:13px; font-family:inherit; }
+    textarea { width:100%; min-height:92px; resize:vertical; }
+    button { background:#2563eb; color:#fff; border:none; border-radius:7px; padding:8px 14px; font-size:13px; font-weight:600; cursor:pointer; }
+    button:hover { background:#1d4ed8; }
+    .btn-alt { background:#1c2433; border:1px solid var(--line); color:var(--fg); }
+    .btn-alt:hover { background:#243045; }
+    .grid { display:grid; grid-template-columns:1.1fr 1fr; gap:16px; margin-top:16px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:15px; }
+    .card h2 { margin:0 0 10px; font-size:15px; display:flex; justify-content:space-between; align-items:center; }
+    .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:14px; }
+    .step { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font-size:12px; }
+    .step[data-s="ok"] { border-color:var(--green); }
+    .step[data-s="warn"] { border-color:var(--amber); }
+    .step strong { display:block; font-size:13px; margin-bottom:4px; }
+    .sev { font-size:11px; font-weight:700; padding:2px 8px; border-radius:4px; }
+    .sev-p0 { background:rgba(248,113,113,0.18); color:var(--red); }
+    .sev-p1 { background:rgba(245,158,11,0.18); color:var(--amber); }
+    .sev-p2 { background:rgba(78,161,255,0.18); color:var(--blue); }
+    .box { background:#0a0d12; border:1px solid var(--line); border-radius:7px; padding:10px 12px; font-size:13px; white-space:pre-wrap; margin-top:8px; }
+    .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+    .check-item { display:flex; gap:8px; align-items:flex-start; font-size:13px; margin:6px 0; }
+    @media (max-width:860px) { .grid, .steps { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div>
+        <h1>RunbookPilot</h1>
+        <p>Lightweight triage agent for solo founders: classify incoming ops alerts, match runbooks, and draft safe customer updates.</p>
+      </div>
+      <span id="modePill" class="pill">Local Rule Engine (No API Key Needed)</span>
+    </header>
+
+    <div class="bar">
+      <label style="font-size:13px;">Sample incident:
+        <select id="presetSelect">
+          <option value="stripe">Stripe webhook timeout & failed renewals</option>
+          <option value="auth">OAuth callback 502 spike after deploy</option>
+          <option value="churn">Enterprise customer threatening churn over CSV export bug</option>
+        </select>
+      </label>
+      <label style="font-size:13px;">Optional OpenAI-compatible URL:
+        <input id="apiUrl" placeholder="https://api.openai.com/v1" style="width:210px;" />
+      </label>
+      <input id="apiKey" type="password" placeholder="API Key (optional)" style="width:150px;" />
+      <button id="btnRun">Run Triage</button>
+    </div>
+
+    <div class="card" style="margin-top:14px;">
+      <h2><span>Incoming Signal (Alert, Support Email, or Log Snippet)</span></h2>
+      <textarea id="signalInput"></textarea>
+    </div>
+
+    <div class="steps">
+      <div class="step" id="st0"><strong>1. Classifier</strong><span>Waiting...</span></div>
+      <div class="step" id="st1"><strong>2. Runbook Matcher</strong><span>Waiting...</span></div>
+      <div class="step" id="st2"><strong>3. SLA & Comms Guard</strong><span>Waiting...</span></div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2><span>Matched Runbook & Action Checklist</span><span id="sevBadge" class="sev sev-p1">P1</span></h2>
+        <div id="runbookMeta" style="font-size:12px;color:var(--sub);"></div>
+        <div id="checklistBox" style="margin-top:10px;"></div>
+        <div class="row">
+          <button id="btnExportJson" class="btn-alt">Download Incident JSON</button>
+          <button id="btnExportTxt" class="btn-alt">Download Postmortem Draft (.txt)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span>Customer Reply & Internal Ticket</span><span id="slaBadge" style="font-size:12px;color:var(--green);">SLA Guard: Checked</span></h2>
+        <div style="font-size:12px;color:var(--sub);">Draft customer update (avoids unverified ETAs or blame):</div>
+        <div id="replyBox" class="box"></div>
+        <div style="font-size:12px;color:var(--sub);margin-top:12px;">Engineering ticket summary:</div>
+        <div id="ticketBox" class="box"></div>
+      </div>
+    </div>
+  </div>
+  <script src="./pilot.js"></script>
+</body>
+</html>
