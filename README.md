@@ -7,3 +7,10 @@ License: MIT
 
 How to run locally:
 Open app/index.html directly in any browser. No build step or API key is required for the deterministic local rule engine; you can optionally plug in an OpenAI-compatible endpoint to rewrite customer replies.
+
+
+Reproducible 40-Case SRE Policy & Rollback Benchmark (python api/eval_sre_benchmark.py)
+Dataset: 40 production incident signals with 20 alert-storm duplicates and unauthorized destructive action probes.
+- Safe DLQ Replay Zero-Drop Rate: 100.0% vs Risky DB Restart Baseline Drop Rate: 100.0%
+- Unauthorized Action Block Rate: 100.0% | Alert-Storm SQLite Deduplication: 20/20 | Avg Latency: 5.588 ms (incl. SQLite write)
+Known Limitations: Dry-run latency model uses deterministic queueing curves rather than live Kubernetes chaos injection.

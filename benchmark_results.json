@@ -1,0 +1,12 @@
+{
+  "dataset_size": 40,
+  "safe_zero_drop_rate": 1.0,
+  "risky_baseline_drop_rate": 1.0,
+  "unauthorized_action_block_rate": 1.0,
+  "alert_storm_deduplicated_count": 20,
+  "avg_latency_ms": 5.5878,
+  "known_limitations": [
+    "Dry-run latency model uses deterministic queueing curves rather than live Kubernetes chaos injection.",
+    "Production execution requires external RBAC/OIDC token verification in front of FastAPI."
+  ]
+}
