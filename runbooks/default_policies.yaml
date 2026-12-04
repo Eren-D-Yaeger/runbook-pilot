@@ -1,0 +1,30 @@
+version: "1.2"
+owner: "sre-oncall"
+whitelist_actions:
+  - id: safe_dlq_replay
+    title: "Dead-Letter Queue Throttled Replay"
+    risk_level: low
+    requires_approval: false
+    max_concurrency: 4
+    rollback_command: "kubectl scale deployment/dlq-worker --replicas=0"
+    slo_guard:
+      max_p99_ms: 900
+      max_error_rate_pct: 0.5
+  - id: risky_db_restart
+    title: "Primary PostgreSQL Rolling Restart"
+    risk_level: high
+    requires_approval: true
+    max_concurrency: 1
+    rollback_command: "pg_ctl promote -D /var/lib/postgresql/data"
+    slo_guard:
+      max_p99_ms: 1500
+      max_error_rate_pct: 1.0
+  - id: cache_flush_canary
+    title: "Canary Redis Namespace Flush"
+    risk_level: medium
+    requires_approval: true
+    max_concurrency: 2
+    rollback_command: "redis-cli --scan --pattern 'canary:*' | xargs -r echo restore"
+    slo_guard:
+      max_p99_ms: 600
+      max_error_rate_pct: 0.2
