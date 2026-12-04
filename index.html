@@ -82,9 +82,13 @@
           <div style="display:flex;flex-direction:column;gap:8px;">
             <button id="btnApproveSafe" style="text-align:left;background:#132a23;border:1px solid #10b981;color:#d1fae5;">✓ Approve Option A — Replay DLQ + Pin Stable Worker (Low blast radius)</button>
             <button id="btnApproveRisky" class="btn-alt" style="text-align:left;border-color:#7f1d1d;color:#fecaca;">! Compare Option B — Force Restart Primary Pool (Causes 45s drop)</button>
-            <button id="btnSimReset" class="btn-alt" style="width:fit-content;font-size:12px;padding:5px 10px;">Reset Telemetry</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="btnDryRun" class="btn-alt" style="font-size:12px;padding:5px 10px;border-color:#3b82f6;color:#93c5fd;">Policy Dry-Run &amp; Rollback Diff</button>
+              <button id="btnSimReset" class="btn-alt" style="font-size:12px;padding:5px 10px;">Reset Telemetry</button>
+            </div>
           </div>
           <div id="simTimeline" class="box" style="font-size:12px;margin-top:10px;min-height:66px;color:var(--sub);">[00:00] Alert ingested — p99 latency 1,840 ms, error rate 14.2%</div>
+          <div id="rollbackDiffBox" class="box" style="display:none;font-size:11.5px;margin-top:8px;font-family:ui-monospace,Consolas,monospace;border-color:#334155;"></div>
         </div>
         <div>
           <canvas id="telemetryCanvas" width="560" height="175" style="width:100%;height:auto;background:#090c12;border:1px solid var(--line);border-radius:8px;display:block;"></canvas>
@@ -162,7 +166,22 @@
       document.getElementById('btnApproveRisky').onclick = () => {
         animateTo([2100, 2150, 1950, 890, 520, 410], 'DEGRADED · 45s DROP', 'sev-p1', '[00:14] Simulated Option B -> connection pool reset spiked p99 to 2,150 ms before settling at 410 ms');
       };
+      document.getElementById('btnDryRun').onclick = () => {
+        const box = document.getElementById('rollbackDiffBox');
+        box.style.display = 'block';
+        box.textContent = [
+          'POLICY GATE DRY-RUN (0 live writes):',
+          '  + Pin webhook-worker image: v2.14.3 -> v2.14.2 (last green digest)',
+          '  + Replay Stripe DLQ batch (412 events, idempotency_key=strict)',
+          '  - Blocked: primary DB restart (violates zero-drop SLA gate)',
+          'ROLLBACK PLAN (1-click revert):',
+          '  kubectl rollout undo deploy/webhook-worker && pause dlq-consumer'
+        ].join('\n');
+        logEl.textContent += '\n[00:09] Policy Dry-Run passed -> rollback diff generated before approval';
+      };
       document.getElementById('btnSimReset').onclick = () => {
+        const box = document.getElementById('rollbackDiffBox');
+        if (box) box.style.display = 'none';
         series = [180, 210, 205, 420, 980, 1620, 1840, 1790, 1860, 1810, 1840];
         statusEl.textContent = 'SPIKE ACTIVE · p99 1,840 ms'; statusEl.className = 'sev sev-p0';
         logEl.textContent = '[00:00] Alert ingested — p99 latency 1,840 ms, error rate 14.2%';
